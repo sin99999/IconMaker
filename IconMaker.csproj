@@ -1,0 +1,28 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\App.ico</ApplicationIcon>
+    <Description>アイコン特化の画像編集</Description>
+    <ApplicationTitle>IconMaker</ApplicationTitle>
+    <Product>IconMaker</Product>
+    <Version>0.1.0</Version>
+    <Authors>IconMaker Project</Authors>
+    <Copyright>Copyright (c) 2026 IconMaker Project</Copyright>
+    <RootNamespace>IconMaker</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="IconMaker.Tests" />
+    <Compile Remove="IconMaker.Tests\**" />
+    <None Remove="IconMaker.Tests\**" />
+    <EmbeddedResource Remove="IconMaker.Tests\**" />
+    <Page Remove="IconMaker.Tests\**" />
+  </ItemGroup>
+
+</Project>
