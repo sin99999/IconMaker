@@ -13,7 +13,10 @@ public enum PaintTool
     Pencil,
     Eraser,
     Eyedrop,
-    Fill
+    Fill,
+    Wand,
+    RectSelect,
+    Lasso
 }
 
 public sealed class MainViewModel : INotifyPropertyChanged
@@ -25,6 +28,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private bool _strokeOpen;
     private PaintTool _tool = PaintTool.Pencil;
     private int _brushSize = 1;
+    private int _colorTolerance;
+    private bool[]? _selection;
     private byte _r = 0;
     private byte _g = 0;
     private byte _b = 0;
@@ -46,6 +51,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public event Action? DocumentChanged;
+    public event Action? SelectionChanged;
 
     public IconDocument Document { get; private set; }
     public UiStrings Text { get; private set; }
@@ -55,6 +61,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public WriteableBitmap? Preview16 { get; private set; }
     public WriteableBitmap? Preview32 { get; private set; }
     public WriteableBitmap? Preview48 { get; private set; }
+    public WriteableBitmap? Preview48OnBlack { get; private set; }
+    public WriteableBitmap? Preview48OnWhite { get; private set; }
     public WriteableBitmap? Preview256 { get; private set; }
     public SolidColorBrush ColorBrush { get; private set; } = new(Colors.Black);
 
@@ -69,6 +77,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(EraserOn));
             OnPropertyChanged(nameof(EyedropOn));
             OnPropertyChanged(nameof(FillOn));
+            OnPropertyChanged(nameof(WandOn));
+            OnPropertyChanged(nameof(RectSelectOn));
+            OnPropertyChanged(nameof(LassoOn));
         }
     }
 
@@ -76,6 +87,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public bool EraserOn => Tool == PaintTool.Eraser;
     public bool EyedropOn => Tool == PaintTool.Eyedrop;
     public bool FillOn => Tool == PaintTool.Fill;
+    public bool WandOn => Tool == PaintTool.Wand;
+    public bool RectSelectOn => Tool == PaintTool.RectSelect;
+    public bool LassoOn => Tool == PaintTool.Lasso;
 
     public int BrushSize
     {
@@ -84,8 +98,27 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             _brushSize = Math.Clamp(value, 1, 16);
             OnPropertyChanged();
+            OnPropertyChanged(nameof(BrushSizeLabel));
         }
     }
+
+    public string BrushSizeLabel => $"{Text.BrushSize}: {BrushSize}";
+
+    public int ColorTolerance
+    {
+        get => _colorTolerance;
+        set
+        {
+            _colorTolerance = Math.Clamp(value, 0, 64);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(ColorToleranceLabel));
+        }
+    }
+
+    public string ColorToleranceLabel => $"{Text.ColorTolerance}: {ColorTolerance}";
+
+    public bool[]? Selection => _selection;
+    public bool HasSelection => SelectionOps.HasAny(_selection);
 
     public byte R
     {
@@ -153,12 +186,15 @@ public sealed class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(Language));
         OnPropertyChanged(nameof(Text));
         OnPropertyChanged(nameof(SampleLabel));
+        OnPropertyChanged(nameof(BrushSizeLabel));
+        OnPropertyChanged(nameof(ColorToleranceLabel));
     }
 
     public void NewCanvas(int width, int height)
     {
         Document = new IconDocument(width, height);
         _pngPath = null;
+        ClearSelection();
         RaiseDocument();
     }
 
@@ -169,7 +205,29 @@ public sealed class MainViewModel : INotifyPropertyChanged
         doc.Dirty = dirty;
         Document = doc;
         _pngPath = pngPath;
+        ClearSelection();
         RaiseDocument();
+    }
+
+    public void ClearSelection()
+    {
+        if (_selection is null)
+        {
+            return;
+        }
+
+        _selection = null;
+        OnPropertyChanged(nameof(Selection));
+        OnPropertyChanged(nameof(HasSelection));
+        SelectionChanged?.Invoke();
+    }
+
+    public void ApplySelectionMask(bool[] mask)
+    {
+        _selection = mask;
+        OnPropertyChanged(nameof(Selection));
+        OnPropertyChanged(nameof(HasSelection));
+        SelectionChanged?.Invoke();
     }
 
     public void BeginStroke(int x, int y)
@@ -182,6 +240,33 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (Tool == PaintTool.Eyedrop)
         {
             Pick(x, y);
+            return;
+        }
+
+        if (Tool == PaintTool.Wand)
+        {
+            _selection = SelectionOps.Wand(Document, x, y, ColorTolerance);
+            OnPropertyChanged(nameof(Selection));
+            OnPropertyChanged(nameof(HasSelection));
+            SelectionChanged?.Invoke();
+            return;
+        }
+
+        if (HasSelection && Tool == PaintTool.Fill)
+        {
+            Document.Snapshot();
+            // 選択あり＋塗りつぶし: いまの色で塗る。透明にしたいときは消しゴム／Delete
+            SelectionOps.FillMask(Document, _selection!, _b, _g, _r, 255);
+            RaiseDocument();
+            return;
+        }
+
+        if (HasSelection && Tool == PaintTool.Eraser)
+        {
+            Document.Snapshot();
+            // 選択あり＋消しゴム: 選択範囲をすべて消す（透明）
+            SelectionOps.ClearMask(Document, _selection!);
+            RaiseDocument();
             return;
         }
 
@@ -227,10 +312,93 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    public async Task ResizeAsync(int width, int height)
+    public async Task ResizeAsync(
+        int width,
+        int height,
+        CanvasResizeMode mode = CanvasResizeMode.Stretch,
+        int marginLeft = 0,
+        int marginTop = 0,
+        int marginRight = 0,
+        int marginBottom = 0)
     {
-        await TransformAsync(() => ImageTransform.Resize(
-            ClonePixels(), Document.Width, Document.Height, width, height, Sample));
+        SampleMode sample = Sample;
+        await TransformAsync(() => mode switch
+        {
+            CanvasResizeMode.PadCenter => CanvasPad.PadCenter(
+                ClonePixels(), Document.Width, Document.Height, width, height),
+            CanvasResizeMode.AddMargins => CanvasPad.AddMargins(
+                ClonePixels(), Document.Width, Document.Height,
+                marginLeft, marginTop, marginRight, marginBottom),
+            _ => ImageTransform.Resize(
+                ClonePixels(), Document.Width, Document.Height, width, height, sample)
+        });
+    }
+
+    /// <summary>透明を削って内容だけの大きさにする。内容が無ければ false。</summary>
+    public async Task<bool> TrimTransparentAsync()
+    {
+        if (Busy)
+        {
+            return false;
+        }
+
+        byte[] pixels = ClonePixels();
+        int w = Document.Width;
+        int h = Document.Height;
+        Busy = true;
+        try
+        {
+            (byte[] Pixels, int Width, int Height)? result =
+                await Task.Run(() => ContentBounds.Trim(pixels, w, h));
+            if (result is null)
+            {
+                return false;
+            }
+
+            Document.Snapshot();
+            Document.Replace(result.Value.Pixels, result.Value.Width, result.Value.Height);
+            ClearSelection();
+            RaiseDocument();
+            return true;
+        }
+        finally
+        {
+            Busy = false;
+        }
+    }
+
+    /// <summary>内容を今のキャンバスいっぱいに拡大して中央へ。内容が無ければ false。</summary>
+    public async Task<bool> FitContentToCanvasAsync()
+    {
+        if (Busy)
+        {
+            return false;
+        }
+
+        byte[] pixels = ClonePixels();
+        int w = Document.Width;
+        int h = Document.Height;
+        SampleMode sample = Sample;
+        Busy = true;
+        try
+        {
+            (byte[] Pixels, int Width, int Height)? result = await Task.Run(() =>
+                ContentBounds.FitToCanvas(pixels, w, h, w, h, sample));
+            if (result is null)
+            {
+                return false;
+            }
+
+            Document.Snapshot();
+            Document.Replace(result.Value.Pixels, result.Value.Width, result.Value.Height);
+            ClearSelection();
+            RaiseDocument();
+            return true;
+        }
+        finally
+        {
+            Busy = false;
+        }
     }
 
     public async Task Rotate45Async()
@@ -302,10 +470,27 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public void Copy()
     {
-        BitmapSource bitmap = ToBitmap(Document.Pixels, Document.Width, Document.Height);
+        byte[] pixels = Document.Pixels;
+        if (HasSelection)
+        {
+            pixels = (byte[])Document.Pixels.Clone();
+            for (int i = 0; i < _selection!.Length; i++)
+            {
+                if (!_selection[i])
+                {
+                    int o = i * 4;
+                    pixels[o] = 0;
+                    pixels[o + 1] = 0;
+                    pixels[o + 2] = 0;
+                    pixels[o + 3] = 0;
+                }
+            }
+        }
+
+        BitmapSource bitmap = ToBitmap(pixels, Document.Width, Document.Height);
         var data = new DataObject();
         data.SetImage(bitmap);
-        data.SetData("PNG", new MemoryStream(PngIo.Encode(Document.Pixels, Document.Width, Document.Height)));
+        data.SetData("PNG", new MemoryStream(PngIo.Encode(pixels, Document.Width, Document.Height)));
         Clipboard.SetDataObject(data, true);
     }
 
@@ -313,8 +498,29 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         Copy();
         Document.Snapshot();
-        Array.Clear(Document.Pixels);
+        if (HasSelection)
+        {
+            SelectionOps.ClearMask(Document, _selection!);
+        }
+        else
+        {
+            Array.Clear(Document.Pixels);
+        }
+
         Document.Dirty = true;
+        RaiseDocument();
+    }
+
+    /// <summary>選択範囲を透過で塗りつぶす（塗りつぶしツール相当）。</summary>
+    public void FillSelectionTransparent()
+    {
+        if (!HasSelection || Busy)
+        {
+            return;
+        }
+
+        Document.Snapshot();
+        SelectionOps.ClearMask(Document, _selection!);
         RaiseDocument();
     }
 
@@ -395,6 +601,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             (byte[] pixels, int width, int height) = await Task.Run(work);
             Document.Replace(pixels, width, height);
+            ClearSelection();
             RaiseDocument();
         }
         finally
@@ -419,11 +626,18 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         Preview16 = Preview(16);
         Preview32 = Preview(32);
-        Preview48 = Preview(48);
+        (byte[] square48, _) = SquareFit.Fit(Document.Pixels, Document.Width, Document.Height, 48);
+        Preview48 = ToWriteable(square48, 48, 48);
+        Preview48OnBlack = ToWriteable(
+            PreviewComposite.OntoSolid(square48, 48, 48, 0, 0, 0), 48, 48);
+        Preview48OnWhite = ToWriteable(
+            PreviewComposite.OntoSolid(square48, 48, 48, 255, 255, 255), 48, 48);
         Preview256 = Preview(256);
         OnPropertyChanged(nameof(Preview16));
         OnPropertyChanged(nameof(Preview32));
         OnPropertyChanged(nameof(Preview48));
+        OnPropertyChanged(nameof(Preview48OnBlack));
+        OnPropertyChanged(nameof(Preview48OnWhite));
         OnPropertyChanged(nameof(Preview256));
     }
 

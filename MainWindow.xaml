@@ -39,6 +39,8 @@
             </MenuItem>
             <MenuItem Header="{Binding Text.CanvasMenu}">
                 <MenuItem Header="{Binding Text.Resize}" Click="OnResize"/>
+                <MenuItem Header="{Binding Text.TrimTransparent}" Click="OnTrimTransparent"/>
+                <MenuItem Header="{Binding Text.FitContentToCanvas}" Click="OnFitContent"/>
                 <MenuItem Header="{Binding Text.Rotate45Cw}" Click="OnRotate45"/>
                 <MenuItem Header="{Binding Text.Rotate90Cw}" Click="OnRotate90Cw"/>
                 <MenuItem Header="{Binding Text.Rotate90Ccw}" Click="OnRotate90Ccw"/>
@@ -49,6 +51,9 @@
                 <MenuItem Header="{Binding Text.ZoomActual}" Click="OnActual"/>
                 <MenuItem Header="{Binding Text.ZoomFit}" Click="OnFit"/>
             </MenuItem>
+            <MenuItem x:Name="SettingsMenu" Header="{Binding Text.TabSettings}">
+                <MenuItem x:Name="LanguageMenu" Header="{Binding Text.Language}"/>
+            </MenuItem>
         </Menu>
         <StatusBar DockPanel.Dock="Bottom" Background="#FFF3F3F3">
             <TextBlock Text="{Binding SizeLabel}" Margin="8,0,16,0"/>
@@ -58,7 +63,7 @@
         </StatusBar>
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="320"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
             <ScrollViewer VerticalScrollBarVisibility="Auto" Background="White">
@@ -112,6 +117,18 @@
                                 <Image Source="{Binding Preview48}" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
                             </Border>
                         </StackPanel>
+                        <StackPanel Margin="0,0,8,0">
+                            <TextBlock Text="{Binding Text.PreviewOnBlack}" FontSize="11" Foreground="#FF555555" HorizontalAlignment="Center"/>
+                            <Border x:Name="Box48Black" Width="48" Height="48" BorderBrush="#FFBBBBBB" BorderThickness="1" Background="Black">
+                                <Image Source="{Binding Preview48OnBlack}" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                            </Border>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="{Binding Text.PreviewOnWhite}" FontSize="11" Foreground="#FF555555" HorizontalAlignment="Center"/>
+                            <Border x:Name="Box48White" Width="48" Height="48" BorderBrush="#FFBBBBBB" BorderThickness="1" Background="White">
+                                <Image Source="{Binding Preview48OnWhite}" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                            </Border>
+                        </StackPanel>
                     </StackPanel>
                     <TextBlock Text="256" FontSize="11" Foreground="#FF555555"/>
                     <Border x:Name="Box256" Width="256" Height="256" HorizontalAlignment="Left" BorderBrush="#FFBBBBBB" BorderThickness="1" Margin="0,0,0,12">
@@ -152,29 +169,38 @@
                             <RowDefinition/>
                             <RowDefinition Height="6"/>
                             <RowDefinition/>
+                            <RowDefinition Height="6"/>
+                            <RowDefinition/>
+                            <RowDefinition Height="6"/>
+                            <RowDefinition/>
                         </Grid.RowDefinitions>
                         <Button x:Name="BtnPencil" Content="{Binding Text.ToolPencil}" Click="OnPencil" Padding="8,8"/>
                         <Button x:Name="BtnEraser" Grid.Column="2" Content="{Binding Text.ToolEraser}" Click="OnEraser" Padding="8,8"/>
                         <Button x:Name="BtnEyedrop" Grid.Row="2" Content="{Binding Text.ToolEyedrop}" Click="OnEyedrop" Padding="8,8"/>
                         <Button x:Name="BtnFill" Grid.Row="2" Grid.Column="2" Content="{Binding Text.ToolFill}" Click="OnFill" Padding="8,8"/>
+                        <Button x:Name="BtnWand" Grid.Row="4" Content="{Binding Text.ToolWand}" Click="OnWand" Padding="8,8"/>
+                        <Button x:Name="BtnRect" Grid.Row="4" Grid.Column="2" Content="{Binding Text.ToolRectSelect}" Click="OnRectSelect" Padding="8,8"/>
+                        <Button x:Name="BtnLasso" Grid.Row="6" Content="{Binding Text.ToolLasso}" Click="OnLasso" Padding="8,8"/>
+                        <Button x:Name="BtnDeselect" Grid.Row="6" Grid.Column="2" Content="{Binding Text.Deselect}" Click="OnDeselect" Padding="8,8"/>
                     </Grid>
-                    <TextBlock Text="{Binding Text.BrushSize}" Margin="0,12,0,4"/>
-                    <Slider Minimum="1" Maximum="16" SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding BrushSize}"/>
+                    <TextBlock Text="{Binding ColorToleranceLabel}" Margin="0,12,0,4"/>
+                    <Slider Minimum="0" Maximum="64" SmallChange="1" LargeChange="4" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding ColorTolerance}"/>
+                    <TextBlock Text="{Binding BrushSizeLabel}" Margin="0,12,0,4"/>
+                    <DockPanel LastChildFill="True">
+                        <Border Width="28" Height="28" Margin="0,0,8,0" VerticalAlignment="Center"
+                                BorderBrush="#FF888888" BorderThickness="1" Background="White">
+                            <Ellipse Width="{Binding BrushSize}" Height="{Binding BrushSize}"
+                                     Fill="#FF222222" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                     MaxWidth="24" MaxHeight="24"/>
+                        </Border>
+                        <Slider Minimum="1" Maximum="16" SmallChange="1" LargeChange="1" TickFrequency="1"
+                                IsSnapToTickEnabled="True" VerticalAlignment="Center" Value="{Binding BrushSize}"/>
+                    </DockPanel>
                 </StackPanel>
             </ScrollViewer>
-            <TabControl Grid.Column="1" Margin="0" Background="White">
-                <TabItem Header="{Binding Text.TabWork}">
-                    <Border Background="#FFECECEC">
-                        <local:PixelCanvas x:Name="Editor" Margin="8"/>
-                    </Border>
-                </TabItem>
-                <TabItem Header="{Binding Text.TabSettings}">
-                    <StackPanel Margin="16">
-                        <TextBlock Text="{Binding Text.Language}" Margin="0,0,0,8"/>
-                        <ComboBox x:Name="LanguageBox" Width="220" HorizontalAlignment="Left" SelectionChanged="OnLanguageChanged"/>
-                    </StackPanel>
-                </TabItem>
-            </TabControl>
+            <Border Grid.Column="1" Background="#FFECECEC">
+                <local:PixelCanvas x:Name="Editor" Margin="8"/>
+            </Border>
         </Grid>
     </DockPanel>
 </Window>

@@ -29,4 +29,14 @@ public sealed class LanguageTests
         Assert.Equal("File", text.FileMenu);
         Assert.False(string.IsNullOrEmpty(text.UnsavedMessage));
     }
+
+    [Fact]
+    public void Portuguese_UsesPortugueseMenus()
+    {
+        UiStrings text = UiStrings.For(UiLanguage.Portuguese);
+        Assert.Equal("Arquivo", text.FileMenu);
+        Assert.Equal("Idioma", text.Language);
+        Assert.Equal("pt", UiLanguages.ToStorage(UiLanguage.Portuguese));
+        Assert.Equal(UiLanguage.Portuguese, UiLanguages.Parse("pt-BR"));
+    }
 }

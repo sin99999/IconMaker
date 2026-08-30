@@ -20,22 +20,16 @@ public partial class MainWindow : Window
         _vm = viewModel;
         DataContext = _vm;
         InitializeComponent();
-        foreach (UiLanguage language in UiLanguages.All)
-        {
-            LanguageBox.Items.Add(new ComboBoxItem
-            {
-                Content = UiLanguages.NativeName(language),
-                Tag = language
-            });
-        }
-
-        LanguageBox.SelectedIndex = Array.IndexOf(UiLanguages.All, _vm.Language);
+        BuildLanguageMenu();
         Editor.StrokeBegin += _vm.BeginStroke;
         Editor.StrokeMove += _vm.MoveStroke;
         Editor.StrokeEnd += _vm.EndStroke;
         Editor.ViewChanged += () => _vm.Zoom = Editor.Zoom;
         _vm.DocumentChanged += () => Editor.Reload();
+        _vm.SelectionChanged += () => Editor.SetSelection(_vm.Selection);
+        Editor.MarqueeCompleted += mask => _vm.ApplySelectionMask(mask);
         _vm.PropertyChanged += OnVmChanged;
+        SyncEditorChrome();
         Picker.ColorChanged += (r, g, b) =>
         {
             if (_syncColor)
@@ -66,10 +60,69 @@ public partial class MainWindow : Window
             }
         }
 
-        if (e.PropertyName is nameof(MainViewModel.Tool) or nameof(MainViewModel.PencilOn))
+        if (e.PropertyName is nameof(MainViewModel.Tool)
+            or nameof(MainViewModel.PencilOn)
+            or nameof(MainViewModel.BrushSize))
         {
             PaintToolChrome();
+            SyncEditorChrome();
         }
+
+        if (e.PropertyName is nameof(MainViewModel.Language) or nameof(MainViewModel.Text))
+        {
+            MarkLanguageMenu();
+        }
+    }
+
+    private void BuildLanguageMenu()
+    {
+        LanguageMenu.Items.Clear();
+        foreach (UiLanguage language in UiLanguages.All)
+        {
+            var item = new MenuItem
+            {
+                Header = UiLanguages.NativeName(language),
+                IsCheckable = true,
+                StaysOpenOnClick = true,
+                Tag = language
+            };
+            item.Click += OnLanguageMenuClick;
+            LanguageMenu.Items.Add(item);
+        }
+
+        MarkLanguageMenu();
+    }
+
+    private void MarkLanguageMenu()
+    {
+        foreach (object obj in LanguageMenu.Items)
+        {
+            if (obj is MenuItem item && item.Tag is UiLanguage language)
+            {
+                item.IsChecked = language == _vm.Language;
+            }
+        }
+    }
+
+    private void OnLanguageMenuClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem item && item.Tag is UiLanguage language)
+        {
+            _vm.SetLanguage(language);
+            MarkLanguageMenu();
+        }
+    }
+
+    private void SyncEditorChrome()
+    {
+        Editor.BrushSize = _vm.BrushSize;
+        Editor.ShowBrushCursor = _vm.Tool is PaintTool.Pencil or PaintTool.Eraser;
+        Editor.Marquee = _vm.Tool switch
+        {
+            PaintTool.RectSelect => CanvasMarquee.Rect,
+            PaintTool.Lasso => CanvasMarquee.Lasso,
+            _ => CanvasMarquee.Off
+        };
     }
 
     private void SizePreviews()
@@ -78,6 +131,8 @@ public partial class MainWindow : Window
         SetBox(Box16, 16 / dip);
         SetBox(Box32, 32 / dip);
         SetBox(Box48, 48 / dip);
+        SetBox(Box48Black, 48 / dip);
+        SetBox(Box48White, 48 / dip);
         SetBox(Box256, 256 / dip);
     }
 
@@ -93,6 +148,9 @@ public partial class MainWindow : Window
         Mark(BtnEraser, _vm.Tool == PaintTool.Eraser);
         Mark(BtnEyedrop, _vm.Tool == PaintTool.Eyedrop);
         Mark(BtnFill, _vm.Tool == PaintTool.Fill);
+        Mark(BtnWand, _vm.Tool == PaintTool.Wand);
+        Mark(BtnRect, _vm.Tool == PaintTool.RectSelect);
+        Mark(BtnLasso, _vm.Tool == PaintTool.Lasso);
     }
 
     private static void Mark(Button button, bool on)
@@ -186,7 +244,12 @@ public partial class MainWindow : Window
 
     private async void OnResize(object sender, RoutedEventArgs e)
     {
-        var dialog = new SizeDialog(_vm.Text, _vm.Text.SizeDialogResize, _vm.Document.Width, _vm.Document.Height)
+        var dialog = new SizeDialog(
+            _vm.Text,
+            _vm.Text.SizeDialogResize,
+            _vm.Document.Width,
+            _vm.Document.Height,
+            resizeModes: true)
         {
             Owner = this
         };
@@ -195,8 +258,37 @@ public partial class MainWindow : Window
             return;
         }
 
-        await _vm.ResizeAsync(dialog.ResultWidth, dialog.ResultHeight);
+        await _vm.ResizeAsync(
+            dialog.ResultWidth,
+            dialog.ResultHeight,
+            dialog.ResultMode,
+            dialog.ResultMarginLeft,
+            dialog.ResultMarginTop,
+            dialog.ResultMarginRight,
+            dialog.ResultMarginBottom);
         Editor.Attach(_vm.Document);
+    }
+
+    private async void OnTrimTransparent(object sender, RoutedEventArgs e)
+    {
+        if (!await _vm.TrimTransparentAsync())
+        {
+            MessageBox.Show(_vm.Text.TrimEmptyMessage, _vm.Text.AppTitle);
+            return;
+        }
+
+        Editor.Attach(_vm.Document);
+    }
+
+    private async void OnFitContent(object sender, RoutedEventArgs e)
+    {
+        if (!await _vm.FitContentToCanvasAsync())
+        {
+            MessageBox.Show(_vm.Text.TrimEmptyMessage, _vm.Text.AppTitle);
+            return;
+        }
+
+        Editor.Reload();
     }
 
     private async void OnRotate45(object sender, RoutedEventArgs e)
@@ -233,13 +325,13 @@ public partial class MainWindow : Window
 
     private void OnFill(object sender, RoutedEventArgs e) => _vm.Tool = PaintTool.Fill;
 
-    private void OnLanguageChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (LanguageBox.SelectedItem is ComboBoxItem item && item.Tag is UiLanguage language)
-        {
-            _vm.SetLanguage(language);
-        }
-    }
+    private void OnWand(object sender, RoutedEventArgs e) => _vm.Tool = PaintTool.Wand;
+
+    private void OnRectSelect(object sender, RoutedEventArgs e) => _vm.Tool = PaintTool.RectSelect;
+
+    private void OnLasso(object sender, RoutedEventArgs e) => _vm.Tool = PaintTool.Lasso;
+
+    private void OnDeselect(object sender, RoutedEventArgs e) => _vm.ClearSelection();
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
@@ -253,6 +345,21 @@ public partial class MainWindow : Window
             Editor.PanMode = true;
             Editor.Cursor = Cursors.Hand;
             e.Handled = true;
+        }
+
+        if (e.Key == Key.Escape)
+        {
+            _vm.ClearSelection();
+            e.Handled = true;
+        }
+
+        if (e.Key == Key.Delete || e.Key == Key.Back)
+        {
+            if (_vm.HasSelection)
+            {
+                _vm.FillSelectionTransparent();
+                e.Handled = true;
+            }
         }
 
         if (Keyboard.Modifiers == ModifierKeys.Control)
@@ -294,7 +401,7 @@ public partial class MainWindow : Window
         if (e.Key == Key.Space)
         {
             Editor.PanMode = false;
-            Editor.Cursor = Cursors.Cross;
+            SyncEditorChrome();
         }
     }
 

@@ -5,6 +5,7 @@ public enum UiLanguage
     Japanese,
     English,
     Spanish,
+    Portuguese,
     Russian,
     ChineseSimplified,
     Korean
@@ -17,6 +18,7 @@ public static class UiLanguages
         UiLanguage.Japanese,
         UiLanguage.English,
         UiLanguage.Spanish,
+        UiLanguage.Portuguese,
         UiLanguage.Russian,
         UiLanguage.ChineseSimplified,
         UiLanguage.Korean
@@ -26,6 +28,7 @@ public static class UiLanguages
     {
         UiLanguage.English => "en",
         UiLanguage.Spanish => "es",
+        UiLanguage.Portuguese => "pt",
         UiLanguage.Russian => "ru",
         UiLanguage.ChineseSimplified => "zh-Hans",
         UiLanguage.Korean => "ko",
@@ -36,6 +39,7 @@ public static class UiLanguages
     {
         UiLanguage.English => "English",
         UiLanguage.Spanish => "Español",
+        UiLanguage.Portuguese => "Português",
         UiLanguage.Russian => "Русский",
         UiLanguage.ChineseSimplified => "简体中文",
         UiLanguage.Korean => "한국어",
@@ -53,6 +57,7 @@ public static class UiLanguages
         {
             "en" or "english" => UiLanguage.English,
             "es" or "spanish" or "español" => UiLanguage.Spanish,
+            "pt" or "pt-br" or "pt-pt" or "portuguese" or "português" => UiLanguage.Portuguese,
             "ru" or "russian" => UiLanguage.Russian,
             "zh" or "zh-hans" or "zh-cn" or "chinese" => UiLanguage.ChineseSimplified,
             "ko" or "korean" => UiLanguage.Korean,

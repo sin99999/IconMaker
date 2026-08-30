@@ -1,7 +1,7 @@
 ﻿<Window x:Class="IconMaker.SizeDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="420" Height="280"
+        Width="440" Height="420"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize">
     <DockPanel Margin="16">
@@ -11,20 +11,53 @@
             <Button x:Name="OkButton" Width="88" Margin="0,0,8,0" IsDefault="True" Click="OnOk"/>
             <Button x:Name="CancelButton" Width="88" IsCancel="True" Click="OnCancel"/>
         </StackPanel>
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="12"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="16"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="12"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <TextBlock x:Name="WidthLabel" VerticalAlignment="Center"/>
-            <TextBox x:Name="WidthBox" Grid.Column="2" Height="24"/>
-            <TextBlock x:Name="HeightLabel" Grid.Column="4" VerticalAlignment="Center"/>
-            <TextBox x:Name="HeightBox" Grid.Column="6" Height="24"/>
-        </Grid>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="16"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="WidthLabel" VerticalAlignment="Center"/>
+                    <TextBox x:Name="WidthBox" Grid.Column="2" Height="24"/>
+                    <TextBlock x:Name="HeightLabel" Grid.Column="4" VerticalAlignment="Center"/>
+                    <TextBox x:Name="HeightBox" Grid.Column="6" Height="24"/>
+                </Grid>
+                <StackPanel x:Name="ModePanel" Visibility="Collapsed">
+                    <RadioButton x:Name="ModeStretch" GroupName="ResizeMode" Margin="0,0,0,6" Checked="OnModeChanged"/>
+                    <RadioButton x:Name="ModePadCenter" GroupName="ResizeMode" Margin="0,0,0,6" Checked="OnModeChanged"/>
+                    <RadioButton x:Name="ModeAddMargins" GroupName="ResizeMode" Margin="0,0,0,8" Checked="OnModeChanged"/>
+                    <Grid x:Name="MarginGrid" Visibility="Collapsed">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="64"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="64"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition/>
+                            <RowDefinition Height="8"/>
+                            <RowDefinition/>
+                        </Grid.RowDefinitions>
+                        <TextBlock x:Name="MarginTopLabel" VerticalAlignment="Center"/>
+                        <TextBox x:Name="MarginTopBox" Grid.Column="2" Height="24" Text="0" TextChanged="OnMarginChanged"/>
+                        <TextBlock x:Name="MarginBottomLabel" Grid.Column="4" VerticalAlignment="Center"/>
+                        <TextBox x:Name="MarginBottomBox" Grid.Column="6" Height="24" Text="0" TextChanged="OnMarginChanged"/>
+                        <TextBlock x:Name="MarginLeftLabel" Grid.Row="2" VerticalAlignment="Center"/>
+                        <TextBox x:Name="MarginLeftBox" Grid.Row="2" Grid.Column="2" Height="24" Text="0" TextChanged="OnMarginChanged"/>
+                        <TextBlock x:Name="MarginRightLabel" Grid.Row="2" Grid.Column="4" VerticalAlignment="Center"/>
+                        <TextBox x:Name="MarginRightBox" Grid.Row="2" Grid.Column="6" Height="24" Text="0" TextChanged="OnMarginChanged"/>
+                    </Grid>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
     </DockPanel>
 </Window>

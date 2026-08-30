@@ -6,18 +6,37 @@ using IconMaker.Core;
 
 namespace IconMaker;
 
+public enum CanvasMarquee
+{
+    Off,
+    Rect,
+    Lasso
+}
+
 public sealed class PixelCanvas : FrameworkElement
 {
     public const double GridThreshold = 8;
+    public const double BrushCursorMinScreen = 6;
 
     private WriteableBitmap? _bitmap;
     private IconDocument? _document;
+    private bool[]? _selection;
     private double _zoom = 8;
     private double _panX;
     private double _panY;
     private Point _lastPan;
+    private Point _pointer = new(-1, -1);
     private bool _panning;
     private bool _pendingFit = true;
+    private int _brushSize = 1;
+    private bool _showBrushCursor;
+    private CanvasMarquee _marquee;
+    private bool _marqueeOpen;
+    private int _rectX0;
+    private int _rectY0;
+    private int _rectX1;
+    private int _rectY1;
+    private readonly List<(int X, int Y)> _lasso = [];
 
     public PixelCanvas()
     {
@@ -40,20 +59,65 @@ public sealed class PixelCanvas : FrameworkElement
     public event Action<int, int>? StrokeBegin;
     public event Action<int, int>? StrokeMove;
     public event Action? StrokeEnd;
+    public event Action<bool[]>? MarqueeCompleted;
 
     public bool PanMode { get; set; }
 
+    public CanvasMarquee Marquee
+    {
+        get => _marquee;
+        set
+        {
+            _marquee = value;
+            if (value == CanvasMarquee.Off)
+            {
+                CancelMarquee();
+            }
+
+            RefreshCursor();
+        }
+    }
+
     public double Zoom => _zoom;
+
+    public int BrushSize
+    {
+        get => _brushSize;
+        set
+        {
+            _brushSize = Math.Clamp(value, 1, 16);
+            InvalidateVisual();
+            RefreshCursor();
+        }
+    }
+
+    public bool ShowBrushCursor
+    {
+        get => _showBrushCursor;
+        set
+        {
+            _showBrushCursor = value;
+            InvalidateVisual();
+            RefreshCursor();
+        }
+    }
 
     public void Attach(IconDocument document)
     {
         _document = document;
+        _selection = null;
         Reload();
         _pendingFit = true;
         if (ActualWidth > 1 && ActualHeight > 1)
         {
             Fit();
         }
+    }
+
+    public void SetSelection(bool[]? mask)
+    {
+        _selection = mask;
+        InvalidateVisual();
     }
 
     public void Reload()
@@ -109,6 +173,7 @@ public sealed class PixelCanvas : FrameworkElement
         _pendingFit = false;
         InvalidateVisual();
         ViewChanged?.Invoke();
+        RefreshCursor();
     }
 
     public void ActualSize()
@@ -124,6 +189,7 @@ public sealed class PixelCanvas : FrameworkElement
         _pendingFit = false;
         InvalidateVisual();
         ViewChanged?.Invoke();
+        RefreshCursor();
     }
 
     protected override void OnRender(DrawingContext dc)
@@ -163,6 +229,9 @@ public sealed class PixelCanvas : FrameworkElement
             DrawGrid(dc, dest, vis, _document.Width, _document.Height);
         }
 
+        DrawSelection(dc, dest);
+        DrawMarqueeDraft(dc, dest);
+        DrawBrushCursor(dc);
         dc.Pop();
     }
 
@@ -171,6 +240,7 @@ public sealed class PixelCanvas : FrameworkElement
         base.OnMouseDown(e);
         Focus();
         Point pos = e.GetPosition(this);
+        _pointer = pos;
         if (PanMode || e.MiddleButton == MouseButtonState.Pressed)
         {
             _panning = true;
@@ -190,6 +260,12 @@ public sealed class PixelCanvas : FrameworkElement
         }
 
         CaptureMouse();
+        if (_marquee != CanvasMarquee.Off)
+        {
+            BeginMarquee(x, y);
+            return;
+        }
+
         StrokeBegin?.Invoke(x, y);
     }
 
@@ -197,6 +273,7 @@ public sealed class PixelCanvas : FrameworkElement
     {
         base.OnMouseMove(e);
         Point pos = e.GetPosition(this);
+        _pointer = pos;
         if (_panning)
         {
             _panX += pos.X - _lastPan.X;
@@ -207,21 +284,49 @@ public sealed class PixelCanvas : FrameworkElement
             return;
         }
 
+        if (_showBrushCursor || _marqueeOpen)
+        {
+            InvalidateVisual();
+            RefreshCursor();
+        }
+
         if (e.LeftButton != MouseButtonState.Pressed || !IsMouseCaptured)
         {
             return;
         }
 
-        if (HitPixel(pos, out int x, out int y))
+        if (!HitPixel(pos, out int x, out int y))
         {
-            StrokeMove?.Invoke(x, y);
+            return;
         }
+
+        if (_marqueeOpen)
+        {
+            MoveMarquee(x, y);
+            return;
+        }
+
+        StrokeMove?.Invoke(x, y);
+    }
+
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        _pointer = new Point(-1, -1);
+        InvalidateVisual();
     }
 
     protected override void OnMouseUp(MouseButtonEventArgs e)
     {
         base.OnMouseUp(e);
         _panning = false;
+        if (_marqueeOpen)
+        {
+            EndMarquee();
+            ReleaseMouseCapture();
+            return;
+        }
+
         ReleaseMouseCapture();
         StrokeEnd?.Invoke();
     }
@@ -238,11 +343,204 @@ public sealed class PixelCanvas : FrameworkElement
         _pendingFit = false;
         InvalidateVisual();
         ViewChanged?.Invoke();
+        RefreshCursor();
         e.Handled = true;
     }
 
     protected override HitTestResult HitTestCore(PointHitTestParameters hitTestParameters)
         => new PointHitTestResult(this, hitTestParameters.HitPoint);
+
+    private void RefreshCursor()
+    {
+        if (PanMode)
+        {
+            Cursor = Cursors.Hand;
+            return;
+        }
+
+        if (_showBrushCursor && BrushScreenDiameter() >= BrushCursorMinScreen)
+        {
+            Cursor = Cursors.None;
+            return;
+        }
+
+        Cursor = Cursors.Cross;
+    }
+
+    private void BeginMarquee(int x, int y)
+    {
+        _marqueeOpen = true;
+        _rectX0 = _rectX1 = x;
+        _rectY0 = _rectY1 = y;
+        _lasso.Clear();
+        _lasso.Add((x, y));
+        InvalidateVisual();
+    }
+
+    private void MoveMarquee(int x, int y)
+    {
+        if (_marquee == CanvasMarquee.Rect)
+        {
+            _rectX1 = x;
+            _rectY1 = y;
+        }
+        else if (_marquee == CanvasMarquee.Lasso)
+        {
+            (int lx, int ly) = _lasso[^1];
+            if (lx != x || ly != y)
+            {
+                _lasso.Add((x, y));
+            }
+        }
+
+        InvalidateVisual();
+    }
+
+    private void EndMarquee()
+    {
+        if (!_marqueeOpen || _document is null)
+        {
+            CancelMarquee();
+            return;
+        }
+
+        bool[] mask = _marquee switch
+        {
+            CanvasMarquee.Rect => SelectionOps.FromRect(
+                _document.Width, _document.Height, _rectX0, _rectY0, _rectX1, _rectY1),
+            CanvasMarquee.Lasso => SelectionOps.FromLasso(
+                _document.Width, _document.Height, _lasso),
+            _ => new bool[_document.Width * _document.Height]
+        };
+        CancelMarquee();
+        MarqueeCompleted?.Invoke(mask);
+    }
+
+    private void CancelMarquee()
+    {
+        _marqueeOpen = false;
+        _lasso.Clear();
+        InvalidateVisual();
+    }
+
+    private void DrawMarqueeDraft(DrawingContext dc, Rect dest)
+    {
+        if (!_marqueeOpen || _document is null)
+        {
+            return;
+        }
+
+        if (_marquee == CanvasMarquee.Rect)
+        {
+            int left = Math.Min(_rectX0, _rectX1);
+            int top = Math.Min(_rectY0, _rectY1);
+            int right = Math.Max(_rectX0, _rectX1) + 1;
+            int bottom = Math.Max(_rectY0, _rectY1) + 1;
+            var screen = new Rect(
+                dest.X + left * _zoom,
+                dest.Y + top * _zoom,
+                (right - left) * _zoom,
+                (bottom - top) * _zoom);
+            dc.DrawRectangle(null, BrushCursorOuterBlack, screen);
+            dc.DrawRectangle(null, BrushCursorWhite, screen);
+            return;
+        }
+
+        if (_marquee == CanvasMarquee.Lasso && _lasso.Count >= 1)
+        {
+            var geo = new StreamGeometry();
+            using (StreamGeometryContext ctx = geo.Open())
+            {
+                Point first = PixelToScreen(dest, _lasso[0].X, _lasso[0].Y);
+                ctx.BeginFigure(first, false, false);
+                for (int i = 1; i < _lasso.Count; i++)
+                {
+                    ctx.LineTo(PixelToScreen(dest, _lasso[i].X, _lasso[i].Y), true, false);
+                }
+
+                ctx.LineTo(first, true, false);
+            }
+
+            geo.Freeze();
+            dc.DrawGeometry(null, BrushCursorOuterBlack, geo);
+            dc.DrawGeometry(null, BrushCursorWhite, geo);
+        }
+    }
+
+    private Point PixelToScreen(Rect dest, int x, int y)
+        => new(dest.X + (x + 0.5) * _zoom, dest.Y + (y + 0.5) * _zoom);
+
+    private double BrushScreenDiameter() => _brushSize * _zoom;
+
+    private void DrawBrushCursor(DrawingContext dc)
+    {
+        if (!_showBrushCursor || _pointer.X < 0 || _document is null)
+        {
+            return;
+        }
+
+        if (!HitPixel(_pointer, out int px, out int py))
+        {
+            return;
+        }
+
+        double diameter = BrushScreenDiameter();
+        if (diameter < BrushCursorMinScreen)
+        {
+            return;
+        }
+
+        // PaintOps.Brush と同じ正方形範囲の中心に、黒白黒の二重（三重）リング
+        int half = Math.Max(1, _brushSize) / 2;
+        int start = _brushSize % 2 == 0 ? 1 - half : -half;
+        double left = _panX + (px + start) * _zoom;
+        double top = _panY + (py + start) * _zoom;
+        double size = _brushSize * _zoom;
+        var center = new Point(left + size / 2, top + size / 2);
+        double r = size / 2;
+        // 明暗どちらの下地でも輪郭が残るように、外黒 → 白 → 内黒
+        dc.DrawEllipse(null, BrushCursorOuterBlack, center, r + 1.5, r + 1.5);
+        dc.DrawEllipse(null, BrushCursorWhite, center, r, r);
+        if (r > 2)
+        {
+            dc.DrawEllipse(null, BrushCursorInnerBlack, center, Math.Max(0.5, r - 1.5), Math.Max(0.5, r - 1.5));
+        }
+    }
+
+    private void DrawSelection(DrawingContext dc, Rect dest)
+    {
+        if (_selection is null || _document is null || !SelectionOps.HasAny(_selection))
+        {
+            return;
+        }
+
+        int w = _document.Width;
+        int h = _document.Height;
+        if (_selection.Length != w * h)
+        {
+            return;
+        }
+
+        byte[] overlay = new byte[w * h * 4];
+        for (int i = 0; i < _selection.Length; i++)
+        {
+            if (!_selection[i])
+            {
+                continue;
+            }
+
+            int o = i * 4;
+            overlay[o] = 255;
+            overlay[o + 1] = 180;
+            overlay[o + 2] = 40;
+            overlay[o + 3] = 90;
+        }
+
+        var bmp = new WriteableBitmap(w, h, 96, 96, PixelFormats.Bgra32, null);
+        bmp.WritePixels(new Int32Rect(0, 0, w, h), overlay, w * 4, 0);
+        RenderOptions.SetBitmapScalingMode(bmp, BitmapScalingMode.NearestNeighbor);
+        dc.DrawImage(bmp, dest);
+    }
 
     private bool HitPixel(Point pos, out int x, out int y)
     {
@@ -259,6 +557,16 @@ public sealed class PixelCanvas : FrameworkElement
     }
 
     private static readonly Brush CheckerTile = CreateChecker();
+    private static readonly Pen BrushCursorOuterBlack = CreateFrozenPen(Color.FromArgb(230, 0, 0, 0), 1.5);
+    private static readonly Pen BrushCursorWhite = CreateFrozenPen(Color.FromArgb(240, 255, 255, 255), 1.5);
+    private static readonly Pen BrushCursorInnerBlack = CreateFrozenPen(Color.FromArgb(230, 0, 0, 0), 1);
+
+    private static Pen CreateFrozenPen(Color color, double thickness)
+    {
+        var pen = new Pen(new SolidColorBrush(color), thickness);
+        pen.Freeze();
+        return pen;
+    }
 
     private static Brush CreateChecker()
     {

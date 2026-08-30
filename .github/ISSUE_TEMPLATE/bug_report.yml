@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        再現手順と環境があると調査しやすくなります。起動しないときは docs/Troubleshooting.md もご覧ください。
+        再現手順と環境があると調査が円滑になります。起動しないときは docs/Troubleshooting.md もご覧ください。
 
   - type: dropdown
     id: build
@@ -15,7 +15,7 @@ body:
       options:
         - 配布 ZIP（Releases）
         - ソースからビルド
-        - わからない
+        - 不明です
     validations:
       required: true
 

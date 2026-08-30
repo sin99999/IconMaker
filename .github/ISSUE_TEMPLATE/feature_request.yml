@@ -1,5 +1,5 @@
 ﻿name: 機能要望
-description: 追加・改善のアイデア
+description: 追加および改善のご提案
 title: "[Feature] "
 labels: ["enhancement"]
 body:
@@ -7,7 +7,7 @@ body:
     id: problem
     attributes:
       label: 背景・困っていること
-      description: 何をしたいときに不便か
+      description: どのような操作のときに不便か
     validations:
       required: true
 
@@ -15,7 +15,7 @@ body:
     id: proposal
     attributes:
       label: 提案
-      description: どうあるとよいか
+      description: どのようにあるとよいか
     validations:
       required: true
 

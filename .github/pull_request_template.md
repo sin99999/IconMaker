@@ -14,4 +14,4 @@
 
 - [ ] `dotnet build IconMaker.csproj -c Debug` が通る
 - [ ] （コアを触った場合）`dotnet test IconMaker.Tests\IconMaker.Tests.csproj` が通る
-- [ ] 公開向け文案（README / UI）に個人パス・私的な話を入れていない
+- [ ] 公開向けの文書（README / 画面文言）に個人パス・私的な話を入れていない

@@ -35,9 +35,8 @@ IconMaker のはじめに
 1. このフォルダの IconMaker.exe をダブルクリックして起動します。
 2. .NET 10 Desktop Runtime（x64）が必要です。
    https://dotnet.microsoft.com/download/dotnet/10.0
-3. 起動用の bat はありません。
-4. 言語の初回は日本語です。変えると %AppData%\IconMaker\ に保存されます。
-5. 詳しくは 困ったとき.md を見てください。
+3. 初回の表示言語は日本語です。メニューの「設定」→「言語」で変えられます。変更すると %AppData%\IconMaker\ に保存されます。
+4. 詳しくは 困ったとき.md をご確認ください。
 "@
 Set-Content -Path (Join-Path $out "はじめにお読みください.txt") -Value $readFirst -Encoding UTF8
 

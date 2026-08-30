@@ -11,7 +11,7 @@
     <Description>アイコン特化の画像編集</Description>
     <ApplicationTitle>IconMaker</ApplicationTitle>
     <Product>IconMaker</Product>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Authors>IconMaker Project</Authors>
     <Copyright>Copyright (c) 2026 IconMaker Project</Copyright>
     <RootNamespace>IconMaker</RootNamespace>
