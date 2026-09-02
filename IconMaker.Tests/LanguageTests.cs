@@ -31,6 +31,16 @@ public sealed class LanguageTests
     }
 
     [Fact]
+    public void German_UsesGermanMenus()
+    {
+        UiStrings text = UiStrings.For(UiLanguage.German);
+        Assert.Equal("Datei", text.FileMenu);
+        Assert.Equal("Sprache", text.Language);
+        Assert.Equal("de", UiLanguages.ToStorage(UiLanguage.German));
+        Assert.Equal(UiLanguage.German, UiLanguages.Parse("de-DE"));
+    }
+
+    [Fact]
     public void Portuguese_UsesPortugueseMenus()
     {
         UiStrings text = UiStrings.For(UiLanguage.Portuguese);
