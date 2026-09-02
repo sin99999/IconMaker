@@ -31,6 +31,23 @@ public sealed class LanguageTests
     }
 
     [Fact]
+    public void French_And_TraditionalChinese_UseExpectedMenus()
+    {
+        UiStrings french = UiStrings.For(UiLanguage.French);
+        Assert.Equal("Fichier", french.FileMenu);
+        Assert.Equal("Langue", french.Language);
+        Assert.Equal("fr", UiLanguages.ToStorage(UiLanguage.French));
+        Assert.Equal(UiLanguage.French, UiLanguages.Parse("fr-FR"));
+
+        UiStrings taiwan = UiStrings.For(UiLanguage.ChineseTraditional);
+        Assert.Equal("檔案", taiwan.FileMenu);
+        Assert.Equal("語言", taiwan.Language);
+        Assert.Equal("zh-Hant", UiLanguages.ToStorage(UiLanguage.ChineseTraditional));
+        Assert.Equal(UiLanguage.ChineseTraditional, UiLanguages.Parse("zh-TW"));
+        Assert.Equal(UiLanguage.ChineseSimplified, UiLanguages.Parse("zh-CN"));
+    }
+
+    [Fact]
     public void German_UsesGermanMenus()
     {
         UiStrings text = UiStrings.For(UiLanguage.German);
