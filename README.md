@@ -97,7 +97,7 @@ GitHub Releases の Assets から **`IconMaker-{バージョン}.zip`**（例: `
 - 左側に 16 / 32 / 48 / 256 ピクセルの実寸プレビューを表示します。48 の横に、黒背景と白背景での見え方も表示します。
 - 自動選択に加え、矩形選択（ドラッグ）と投げ縄選択が利用できます。
 - スペースキーを押しながらドラッグすると移動します。マウスホイールでは、カーソル位置を中心に拡大します。マスが大きいときだけ、グリッドを表示します。
-- PNG、ICO（16・32・48・256。小さいサイズは透過付き）、Microsoft Store 提出用 7 種類のフォルダを書き出せます。
+- PNG、ICO（16・32・48・256。小さいサイズは透過付き）、Microsoft Store 提出用の 7 種類の画像を、1 つのフォルダへ書き出せます。ファイル名は、画像の種類と拡大率（100、125、150、200、400）です。
 - サイズ変更（引き伸ばす／余白で合わせる／上下左右に透明を追加。補間はドットのまま／なめらか）、透明を切り抜き、内容をキャンバスに合わせる、45 度回転（キャンバスを広げます。斜めは滑らかです）、90 度回転が利用できます。
 - 元に戻す／やり直す（最大 20 回）、切り取り／コピー／貼り付けが利用できます。
 - 表示言語は日本語、English、Español、Português、Deutsch、Français、Русский、简体中文、繁體中文、한국어です。翻訳が足りない箇所は日本語で表示します。
@@ -176,7 +176,7 @@ dotnet test IconMaker.Tests\IconMaker.Tests.csproj -c Debug
 
 ## English
 
-IconMaker is a Windows image editor for creating icons. You can paint on the canvas or open an existing image, then export PNG, ICO, and a Microsoft Store–style image pack to a folder. It does not write icons into other applications’ executables.
+IconMaker is a Windows image editor for creating icons. You can paint on the canvas or open an existing image, then export PNG, ICO, and seven Microsoft Store image types into one folder. Store file names combine the image type and a scale (100, 125, 150, 200, or 400). It does not write icons into other applications’ executables.
 
 ### Quick start (release ZIP)
 
