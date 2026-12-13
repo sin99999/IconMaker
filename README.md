@@ -1,4 +1,4 @@
-﻿<div id="top"></div>
+<div id="top"></div>
 
 <h1>
   <img src="Assets/App.png" alt="IconMaker" width="40" height="40" style="vertical-align: middle; margin-right: 10px;">
@@ -46,7 +46,7 @@
 
 IconMaker は、Windows 向けのアイコン作成に特化した画像編集ソフトウェアです。特定のアプリケーション専用ではありません。キャンバスに描画するか、お手元の画像を開き、**PNG、ICO、Microsoft Store 提出用の 7 種類の画像**をフォルダへ書き出します。
 
-他のアプリケーションの実行ファイルへ、アイコンを自動では設定しません。設定方法は、ご利用の環境に合わせて実施してください。
+他のアプリケーションの実行ファイルへ、アイコンを自動では設定しません。設定のしかたは、使う環境に合わせて決めてください。
 
 ソースコードの改変およびフォークは、[LICENSE](LICENSE)（MIT License）の範囲で自由に行えます。著作権は IconMaker Project に帰属します。
 
